@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11130f">
+  <title>Below the Surface — Level 1</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #11130f;
+      color: #eee8d8;
+      font-synthesis: none;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 28px;
+      background:
+        radial-gradient(ellipse at 50% 45%, rgba(52, 59, 43, .2), transparent 58%),
+        #11130f;
+    }
+
+    .game-shell {
+      width: min(1120px, 100%);
+      border: 1px solid #34372d;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #171913;
+      box-shadow: 0 32px 100px #0009, 0 2px 0 #ffffff08 inset;
+    }
+
+    .topbar {
+      height: 66px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      border-bottom: 1px solid #34372d;
+      background: linear-gradient(90deg, #1d2018, #191b15);
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #4d5838;
+      border-radius: 8px;
+      color: #d7bc74;
+      background: #2a2b1d;
+      font-size: 15px;
+    }
+    .brand-name { font-size: 12px; font-weight: 750; letter-spacing: .16em; }
+    .brand-sub { margin-top: 3px; color: #8e907f; font-size: 10px; letter-spacing: .1em; }
+    .top-status { display: flex; align-items: center; gap: 8px; color: #a7aa98; font-size: 11px; }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #a8c277;
+      box-shadow: 0 0 10px #a8c27799;
+    }
+
+    .scene-wrap { position: relative; background: #171a16; }
+    canvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      image-rendering: pixelated;
+      touch-action: none;
+    }
+
+    .scene-label {
+      position: absolute;
+      top: 20px;
+      left: 22px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #b6b5a2;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .18em;
+      pointer-events: none;
+    }
+    .scene-label::before { content: ""; width: 18px; height: 1px; background: #d3b86e; }
+
+    .bottom-bar {
+      min-height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 14px 22px;
+      border-top: 1px solid #34372d;
+      background: #191b15;
+    }
+    .objective { display: flex; align-items: center; gap: 13px; min-width: 0; }
+    .objective-icon {
+      width: 36px;
+      height: 36px;
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      border: 1px solid #484530;
+      border-radius: 9px;
+      color: #e5c668;
+      background: #292719;
+      font-size: 17px;
+    }
+    .objective-kicker { color: #8c8f7d; font-size: 9px; font-weight: 700; letter-spacing: .16em; }
+    .objective-title { margin-top: 4px; font-size: 12px; font-weight: 650; }
+    .objective-progress { color: #d4c383; font-variant-numeric: tabular-nums; }
+    .controls { display: flex; align-items: center; justify-content: flex-end; gap: 14px; color: #989a89; font-size: 10px; }
+    .control { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+    kbd {
+      min-width: 20px;
+      padding: 4px 5px;
+      border: 1px solid #414338;
+      border-radius: 4px;
+      color: #d3d1c1;
+      background: #24261f;
+      text-align: center;
+      font: inherit;
+      font-size: 9px;
+      box-shadow: 0 1px 0 #090a08;
+    }
+    .toast {
+      position: absolute;
+      left: 50%;
+      bottom: 20px;
+      transform: translate(-50%, 8px);
+      padding: 9px 14px;
+      border: 1px solid #71633c;
+      border-radius: 6px;
+      color: #f0dda0;
+      background: #242116eF;
+      font-size: 11px;
+      opacity: 0;
+      transition: opacity .2s ease, transform .2s ease;
+      pointer-events: none;
+    }
+    .toast.visible { opacity: 1; transform: translate(-50%, 0); }
+
+    @media (max-width: 700px) {
+      body { padding: 12px; }
+      .topbar { height: 58px; padding: 0 14px; }
+      .scene-label { top: 12px; left: 13px; font-size: 8px; }
+      .bottom-bar { align-items: flex-start; flex-direction: column; gap: 12px; padding: 13px 14px; }
+      .controls { width: 100%; justify-content: flex-start; gap: 12px; flex-wrap: wrap; }
+      .objective-title { font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="game-shell" aria-label="Below the Surface game">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">⌁</div>
+        <div>
+          <div class="brand-name">DEEPWELL</div>
+          <div class="brand-sub">MINING CO. &nbsp;·&nbsp; EST. 1887</div>
+        </div>
+      </div>
+      <div class="top-status"><span class="status-dot"></span><span>EXPLORATION LOG ACTIVE</span></div>
+    </header>
+    <section class="scene-wrap" aria-label="Underground mine game">
+      <canvas id="game" aria-label="A miner explores an underground cave. Move with A and D or arrow keys, jump with Space, and press E near a crystal to mine it."></canvas>
+      <div class="scene-label">LEVEL 01 &nbsp; / &nbsp; THE OLD SHAFT</div>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </section>
+    <footer class="bottom-bar">
+      <div class="objective">
+        <div class="objective-icon" aria-hidden="true">✦</div>
+        <div>
+          <div class="objective-kicker">PRIMARY OBJECTIVE</div>
+          <div class="objective-title">Collect cave crystals <span class="objective-progress" id="progress">0 / 3</span></div>
+        </div>
+      </div>
+      <div class="controls" aria-label="Game controls">
+        <span class="control"><kbd>A</kbd><kbd>D</kbd> move</span>
+        <span class="control"><kbd>SPACE</kbd> jump</span>
+        <span class="control"><kbd>E</kbd> mine</span>
+        <span class="control"><kbd>R</kbd> restart</span>
+      </div>
+    </footer>
+  </main>
+  <script>
+    (() => {
+      const canvas = document.querySelector("#game");
+      const ctx = canvas.getContext("2d");
+      const progressLabel = document.querySelector("#progress");
+      const toast = document.querySelector("#toast");
+      const W = 960;
+      const H = 540;
+      const floorY = 438;
+      const keys = new Set();
+      const miner = { x: 152, y: floorY - 56, vx: 0, vy: 0, facing: 1, grounded: true };
+      const crystals = [
+        { x: 390, y: 403, collected: false },
+        { x: 635, y: 398, collected: false },
+        { x: 816, y: 405, collected: false }
+      ];
+      const motes = Array.from({ length: 44 }, (_, i) => ({
+        x: (i * 193 + 51) % W,
+        y: 70 + (i * 97) % 375,
+        size: 1 + (i % 3) * .55,
+        phase: i * 1.7
+      }));
+      let collected = 0;
+      let lastTime = 0;
+      let toastTimer;
+      let win = false;
+
+      function resize() {
+        const rect = canvas.getBoundingClientRect();
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(rect.width * ratio);
+        canvas.height = Math.round(rect.height * ratio);
+        ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+      }
+
+      function roundedRect(x, y, w, h, r, color) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+        ctx.fill();
+      }
+
+      function showToast(message) {
+        toast.textContent = message;
+        toast.classList.add("visible");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove("visible"), 1800);
+      }
+
+      function drawBackground(time) {
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, "#1a211e");
+        sky.addColorStop(.53, "#252720");
+        sky.addColorStop(1, "#403b2b");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        const glow = ctx.createRadialGradient(253, 272, 8, 253, 272, 378);
+        glow.addColorStop(0, "rgba(201,157,72,.19)");
+        glow.addColorStop(1, "rgba(201,157,72,0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.fillStyle = "#171b19";
+        ctx.beginPath();
+        ctx.moveTo(0, 0); ctx.lineTo(W, 0); ctx.lineTo(W, 101);
+        ctx.lineTo(901, 106); ctx.lineTo(855, 83); ctx.lineTo(813, 112);
+        ctx.lineTo(771, 88); ctx.lineTo(720, 113); ctx.lineTo(667, 81);
+        ctx.lineTo(613, 108); ctx.lineTo(552, 73); ctx.lineTo(496, 105);
+        ctx.lineTo(438, 82); ctx.lineTo(379, 114); ctx.lineTo(315, 81);
+        ctx.lineTo(256, 110); ctx.lineTo(204, 76); ctx.lineTo(152, 108);
+        ctx.lineTo(99, 78); ctx.lineTo(44, 107); ctx.lineTo(0, 88);
+        ctx.closePath(); ctx.fill();
+
+        ctx.fillStyle = "#20241f";
+        ctx.beginPath();
+        ctx.moveTo(0, 282); ctx.lineTo(72, 254); ctx.lineTo(127, 279);
+        ctx.lineTo(186, 250); ctx.lineTo(236, 286); ctx.lineTo(304, 262);
+        ctx.lineTo(356, 299); ctx.lineTo(412, 277); ctx.lineTo(470, 307);
+        ctx.lineTo(526, 274); ctx.lineTo(582, 300); ctx.lineTo(639, 269);
+        ctx.lineTo(702, 300); ctx.lineTo(763, 264); ctx.lineTo(829, 292);
+        ctx.lineTo(883, 260); ctx.lineTo(960, 289); ctx.lineTo(960, 442);
+        ctx.lineTo(0, 442); ctx.closePath(); ctx.fill();
+
+        ctx.fillStyle = "#282b24";
+        ctx.beginPath();
+        ctx.moveTo(0, 341); ctx.lineTo(58, 320); ctx.lineTo(115, 340);
+        ctx.lineTo(179, 313); ctx.lineTo(242, 344); ctx.lineTo(309, 322);
+        ctx.lineTo(369, 350); ctx.lineTo(431, 329); ctx.lineTo(493, 351);
+        ctx.lineTo(557, 323); ctx.lineTo(620, 347); ctx.lineTo(683, 319);
+        ctx.lineTo(745, 346); ctx.lineTo(812, 320); ctx.lineTo(875, 345);
+        ctx.lineTo(928, 323); ctx.lineTo(960, 337); ctx.lineTo(960, 444);
+        ctx.lineTo(0, 444); ctx.closePath(); ctx.fill();
+
+        for (let i = 0; i < 30; i++) {
+          const x = (i * 139 + 37) % W;
+          const y = 124 + (i * 67) % 274;
+          const s = 2 + i % 4;
+          ctx.fillStyle = i % 3 === 0 ? "#35372c" : "#1d221e";
+          ctx.beginPath();
+          ctx.ellipse(x, y, s * 1.8, s, (i % 4) * .4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        for (const mote of motes) {
+          const alpha = .12 + (Math.sin(time * .001 + mote.phase) + 1) * .13;
+          ctx.fillStyle = `rgba(238,207,129,${alpha})`;
+          ctx.beginPath();
+          ctx.arc(mote.x + Math.sin(time * .00035 + mote.phase) * 5, mote.y, mote.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function drawWoodSupport(x, height = 190) {
+        const top = floorY - height;
+        ctx.fillStyle = "#453728";
+        ctx.fillRect(x, top, 13, height);
+        ctx.fillRect(x + 115, top, 13, height);
+        ctx.fillStyle = "#75563a";
+        ctx.fillRect(x + 3, top + 8, 7, height - 8);
+        ctx.fillRect(x + 118, top + 8, 7, height - 8);
+        ctx.fillStyle = "#604833";
+        ctx.fillRect(x - 9, top, 156, 17);
+        ctx.fillStyle = "#8b6842";
+        ctx.fillRect(x - 6, top + 3, 150, 5);
+        ctx.fillStyle = "#b09a68";
+        for (const bx of [x + 5, x + 120]) {
+          ctx.beginPath(); ctx.arc(bx + 3, top + 10, 2, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      function drawFloor() {
+        const dirt = ctx.createLinearGradient(0, floorY, 0, H);
+        dirt.addColorStop(0, "#62533a");
+        dirt.addColorStop(.15, "#4a402e");
+        dirt.addColorStop(1, "#252722");
+        ctx.fillStyle = dirt;
+        ctx.fillRect(0, floorY, W, H - floorY);
+        ctx.fillStyle = "#9c8150";
+        ctx.fillRect(0, floorY, W, 3);
+        for (let i = 0; i < 90; i++) {
+          const x = (i * 83 + 17) % W;
+          const y = floorY + 13 + (i * 37) % 96;
+          ctx.fillStyle = i % 3 === 0 ? "#716042" : "#38392f";
+          ctx.fillRect(x, y, 3 + i % 5, 2 + i % 3);
+        }
+        ctx.fillStyle = "#38352b";
+        ctx.fillRect(0, floorY + 15, W, 2);
+        ctx.fillRect(0, floorY + 24, W, 2);
+        for (let x = 25; x < W; x += 34) {
+          ctx.fillStyle = "#77623e";
+          ctx.fillRect(x, floorY + 11, 3, 18);
+        }
+      }
+
+      function drawRails() {
+        ctx.fillStyle = "#292b27";
+        ctx.fillRect(0, 487, W, 5);
+        ctx.fillRect(0, 512, W, 5);
+        ctx.fillStyle = "#96917b";
+        ctx.fillRect(0, 487, W, 2);
+        ctx.fillRect(0, 512, W, 2);
+        for (let x = 12; x < W; x += 38) {
+          ctx.fillStyle = "#614d34";
+          ctx.fillRect(x, 484, 8, 33);
+          ctx.fillStyle = "#8a7047";
+          ctx.fillRect(x + 1, 486, 6, 3);
+        }
+      }
+
+      function drawCart() {
+        ctx.fillStyle = "#11130f66";
+        ctx.beginPath(); ctx.ellipse(760, 483, 62, 8, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#503e2e";
+        ctx.beginPath();
+        ctx.moveTo(708, 429); ctx.lineTo(814, 429); ctx.lineTo(802, 477);
+        ctx.lineTo(721, 477); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#896747";
+        ctx.fillRect(714, 431, 94, 6);
+        ctx.fillStyle = "#352c24";
+        ctx.fillRect(721, 442, 80, 5);
+        ctx.fillRect(726, 450, 72, 5);
+        ctx.fillRect(732, 458, 59, 5);
+        for (const x of [727, 792]) {
+          ctx.fillStyle = "#211f1a";
+          ctx.beginPath(); ctx.arc(x, 481, 9, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#927750";
+          ctx.beginPath(); ctx.arc(x, 481, 4, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      function drawLantern(time) {
+        const flicker = Math.sin(time * .013) * 2;
+        const glow = ctx.createRadialGradient(239, 251, 3, 239, 251, 112 + flicker);
+        glow.addColorStop(0, "rgba(255,199,97,.19)");
+        glow.addColorStop(1, "rgba(255,199,97,0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(128, 138, 225, 225);
+        ctx.strokeStyle = "#604c35";
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(239, 245); ctx.lineTo(239, 276); ctx.stroke();
+        roundedRect(233, 273, 12, 19, 3, "#50432f");
+        roundedRect(235, 277, 8, 9, 2, "#f5c66d");
+        ctx.fillStyle = "#f4ce79";
+        ctx.beginPath(); ctx.arc(239, 281, 3 + flicker * .15, 0, Math.PI * 2); ctx.fill();
+      }
+
+      function drawCrystals(time) {
+        for (const crystal of crystals) {
+          if (crystal.collected) continue;
+          const bob = Math.sin(time * .003 + crystal.x) * 3;
+          const x = crystal.x;
+          const y = crystal.y + bob;
+          const near = Math.abs(miner.x + 14 - x) < 70;
+          const glow = ctx.createRadialGradient(x, y, 1, x, y, near ? 44 : 27);
+          glow.addColorStop(0, "rgba(107,220,190,.4)");
+          glow.addColorStop(1, "rgba(107,220,190,0)");
+          ctx.fillStyle = glow;
+          ctx.fillRect(x - 48, y - 48, 96, 96);
+          ctx.fillStyle = "#287c71";
+          ctx.beginPath(); ctx.moveTo(x, y - 22); ctx.lineTo(x + 10, y - 5); ctx.lineTo(x + 7, y + 15); ctx.lineTo(x, y + 22); ctx.lineTo(x - 8, y + 11); ctx.lineTo(x - 10, y - 7); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "#66cbb2";
+          ctx.beginPath(); ctx.moveTo(x, y - 18); ctx.lineTo(x + 4, y - 4); ctx.lineTo(x, y + 5); ctx.lineTo(x - 4, y - 5); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "#b6f1d0";
+          ctx.fillRect(x - 1, y - 14, 2, 7);
+          if (near) {
+            roundedRect(x - 29, y - 49, 58, 19, 5, "#171b18dd");
+            ctx.strokeStyle = "#738f76";
+            ctx.lineWidth = 1;
+            ctx.strokeRect(x - 28.5, y - 48.5, 57, 18);
+            ctx.fillStyle = "#e7e1ca";
+            ctx.font = "10px system-ui, sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText("E  MINE", x, y - 36);
+          }
+        }
+      }
+
+      function drawMiner(time) {
+        const walking = Math.abs(miner.vx) > 5 && miner.grounded;
+        const stride = walking ? Math.sin(time * .018) * 4 : 0;
+        const x = miner.x;
+        const y = miner.y;
+        ctx.save();
+        ctx.translate(x + 14, 0);
+        ctx.scale(miner.facing, 1);
+        ctx.translate(-(x + 14), 0);
+        ctx.fillStyle = "#15161388";
+        ctx.beginPath(); ctx.ellipse(x + 14, floorY + 2, 20, 5, 0, 0, Math.PI * 2); ctx.fill();
+        roundedRect(x + 3 + stride, y + 43, 9, 13, 3, "#3b3327");
+        roundedRect(x + 15 - stride, y + 43, 9, 13, 3, "#3b3327");
+        roundedRect(x + 2 + stride, y + 52, 12, 5, 2, "#211f1a");
+        roundedRect(x + 14 - stride, y + 52, 12, 5, 2, "#211f1a");
+        roundedRect(x + 3, y + 23, 21, 24, 5, "#65704a");
+        roundedRect(x + 5, y + 27, 17, 7, 2, "#85905a");
+        ctx.fillStyle = "#b87846";
+        ctx.fillRect(x + 6, y + 18, 15, 8);
+        ctx.fillStyle = "#d6a168";
+        ctx.beginPath(); ctx.arc(x + 14, y + 15, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#392b23";
+        ctx.fillRect(x + 7, y + 13, 2, 3);
+        ctx.fillRect(x + 17, y + 13, 2, 3);
+        ctx.fillStyle = "#5f5137";
+        ctx.beginPath(); ctx.arc(x + 14, y + 9, 10, Math.PI, Math.PI * 2); ctx.fill();
+        ctx.fillRect(x + 4, y + 8, 20, 4);
+        roundedRect(x + 18, y + 29, 8, 5, 2, "#d2a06a");
+        ctx.restore();
+        const lampGlow = ctx.createRadialGradient(x + 14, y + 3, 1, x + 14, y + 3, 24);
+        lampGlow.addColorStop(0, "rgba(255,218,139,.8)");
+        lampGlow.addColorStop(.12, "rgba(255,204,107,.35)");
+        lampGlow.addColorStop(1, "rgba(255,204,107,0)");
+        ctx.fillStyle = lampGlow;
+        ctx.fillRect(x - 13, y - 23, 54, 54);
+        ctx.fillStyle = "#ffe5a7";
+        ctx.fillRect(x + 12, y + 1, 4, 3);
+      }
+
+      function drawVignette() {
+        const vignette = ctx.createRadialGradient(W / 2, H / 2, 180, W / 2, H / 2, 610);
+        vignette.addColorStop(0, "rgba(0,0,0,0)");
+        vignette.addColorStop(1, "rgba(7,9,8,.55)");
+        ctx.fillStyle = vignette;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      function drawIntro() {
+        roundedRect(342, 27, 276, 76, 8, "#171a17cf");
+        ctx.strokeStyle = "#a58b53";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(342.5, 27.5, 275, 75);
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#c8ae6b";
+        ctx.font = "700 9px system-ui, sans-serif";
+        ctx.fillText("SHIFT 01  ·  06:42 AM", 480, 47);
+        ctx.fillStyle = "#f0ead9";
+        ctx.font = "600 19px Georgia, serif";
+        ctx.fillText(win ? "A fine day's work." : "The mine is yours.", 480, 72);
+        ctx.fillStyle = "#a7a797";
+        ctx.font = "10px system-ui, sans-serif";
+        ctx.fillText(win ? "All crystals recovered  ·  Press R to explore again" : "Three crystals. One old shaft. Take it slow.", 480, 89);
+      }
+
+      function render(time) {
+        ctx.clearRect(0, 0, W, H);
+        drawBackground(time);
+        drawLantern(time);
+        drawWoodSupport(85, 188);
+        drawWoodSupport(450, 162);
+        drawWoodSupport(857, 185);
+        drawFloor();
+        drawRails();
+        drawCart();
+        drawCrystals(time);
+        drawMiner(time);
+        drawIntro();
+        drawVignette();
+      }
+
+      function update(delta) {
+        const dt = Math.min(delta / 1000, .04);
+        const left = keys.has("ArrowLeft") || keys.has("a");
+        const right = keys.has("ArrowRight") || keys.has("d");
+        const direction = Number(right) - Number(left);
+        miner.vx += (direction * 190 - miner.vx) * Math.min(1, dt * 12);
+        if (!direction) miner.vx *= Math.max(0, 1 - dt * 8);
+        if (direction) miner.facing = direction;
+        miner.x += miner.vx * dt;
+        miner.x = Math.max(8, Math.min(W - 38, miner.x));
+        miner.vy += 680 * dt;
+        miner.y += miner.vy * dt;
+        if (miner.y + 56 >= floorY) {
+          miner.y = floorY - 56;
+          miner.vy = 0;
+          miner.grounded = true;
+        } else {
+          miner.grounded = false;
+        }
+      }
+
+      function mine() {
+        if (win) return;
+        const target = crystals.find(crystal => !crystal.collected && Math.abs(miner.x + 14 - crystal.x) < 58);
+        if (!target) {
+          showToast("Get closer to a crystal to mine it.");
+          return;
+        }
+        target.collected = true;
+        collected += 1;
+        progressLabel.textContent = `${collected} / 3`;
+        if (collected === crystals.length) {
+          win = true;
+          showToast("Shift complete! All crystals recovered.");
+        } else {
+          showToast("Crystal collected. Keep exploring.");
+        }
+      }
+
+      function restart() {
+        miner.x = 152;
+        miner.y = floorY - 56;
+        miner.vx = 0;
+        miner.vy = 0;
+        miner.facing = 1;
+        miner.grounded = true;
+        crystals.forEach(crystal => { crystal.collected = false; });
+        collected = 0;
+        win = false;
+        progressLabel.textContent = "0 / 3";
+        toast.classList.remove("visible");
+      }
+
+      function frame(time) {
+        update(time - lastTime);
+        render(time);
+        lastTime = time;
+        requestAnimationFrame(frame);
+      }
+
+      window.addEventListener("resize", resize);
+      window.addEventListener("keydown", event => {
+        const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+        if (["ArrowLeft", "ArrowRight", " ", "ArrowUp"].includes(event.key)) event.preventDefault();
+        keys.add(key);
+        if (!event.repeat && (key === " " || key === "ArrowUp" || key === "w") && miner.grounded) {
+          miner.vy = -320;
+          miner.grounded = false;
+        }
+        if (!event.repeat && key === "e") mine();
+        if (!event.repeat && key === "r") restart();
+      });
+      window.addEventListener("keyup", event => {
+        keys.delete(event.key.length === 1 ? event.key.toLowerCase() : event.key);
+      });
+      window.addEventListener("blur", () => keys.clear());
+      canvas.addEventListener("pointerdown", event => {
+        const rect = canvas.getBoundingClientRect();
+        const worldX = (event.clientX - rect.left) / rect.width * W;
+        if (worldX < miner.x + 14) keys.add("a");
+        else keys.add("d");
+        window.setTimeout(() => { keys.delete("a"); keys.delete("d"); }, 160);
+      });
+
+      resize();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
